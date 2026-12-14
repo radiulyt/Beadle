@@ -872,7 +872,23 @@ const BONUS_SONGS = [
   { title: "Sea of Time", album: "Yellow Submarine", filename: "Sea of Time" },
   { title: "Sgt. Pepper's Lonely Hearts Club Band (Reprise)", album: "Sgt. Pepper's", filename: "Sgt. Pepper's Lonely Hearts Club Band (Reprise) [2017 Mix]" },
   { title: "Yellow Submarine In Pepperland", album: "Yellow Submarine", filename: "Yellow Submarine In Pepperland" },
-  { title: "Don’t Let Me Down", album: "Single", filename: "Don’t Let Me Down" },
+  { title: "Don't Let Me Down", album: "Single", filename: "Don’t Let Me Down" },
+  { title: "Bad Boy", album: "A Collection of Beatles Oldies", filename: "Bad Boy" },
+  { title: "Matchbox", album: "EP", filename: "Matchbox" },
+  { title: "Slow Down", album: "EP", filename: "Slow Down" },
+  { title: "I Call Your Name", album: "EP", filename: "I Call Your Name" },
+  { title: "You Know My Name (Look Up the Number)", album: "Single", filename: "You Know My Name (Look Up the Number)" },
+  { title: "The Inner Light", album: "Single", filename: "The Inner Light" },
+  { title: "Yes It Is", album: "Single", filename: "Yes It Is" },
+  { title: "I'll Get You", album: "Single", filename: "I’ll Get You" },
+  { title: "Real Love", album: "Single", filename: "Real Love" },
+  { title: "Free As A Bird", album: "Single", filename: "Free As A Bird" },
+  { title: "Long Tall Sally", album: "EP", filename: "Long Tall Sally" },
+  { title: "She's A Woman", album: "Single", filename: "She’s A Woman" },
+  { title: "Rain", album: "Single", filename: "Rain" },
+  { title: "I'm Down", album: "Single", filename: "I’m Down" },
+  { title: "Thank You Girl", album: "Single", filename: "Thank You Girl" },
+
 ];
 
 
@@ -1002,13 +1018,29 @@ function loadBonusState() {
 // ─────────────────────────────────────────────
 // YouTube IFrame API
 // ─────────────────────────────────────────────
+// Tries each name as .mp3 first, then as .m4a
+function loadClip(names, title, isPlaying) {
+  const urls = [];
+  ['.mp3', '.m4a'].forEach(ext => new Set(names).forEach(n =>
+    urls.push(AUDIO_BASE_URL + '/' + encodeURIComponent(n) + ext)));
+  let i = 0;
+  console.log('Loading audio:', urls[0]);
+  const clip = new Audio(urls[0]);
+  clip.preload = 'auto';
+  clip.onerror = () => {
+    if (++i >= urls.length) { showToast('could not load: ' + title); return; }
+    console.log('Retrying audio:', urls[i]);
+    clip.src = urls[i];
+    if (isPlaying()) clip.play().catch(() => {});
+  };
+  return clip;
+}
 function initAudio() {
   if (!state.song || !state.song.filename) { console.error('initAudio: missing song/filename'); return; }
   if (audio) { audio.pause(); audio = null; }
-  const url = AUDIO_BASE_URL + '/' + encodeURIComponent(state.song.filename.replace(/'/g, '\u2019')) + '.mp3';  console.log('Loading audio:', url);
-  audio = new Audio(url);
-  audio.preload = 'auto';
-  audio.onerror = () => showToast('could not load: ' + state.song.title);
+  const name = state.song.filename;
+  audio = loadClip([name.replace(/'/g, '\u2019'), name.replace(/\u2019/g, "'")],
+    state.song.title, () => clipPlaying);
 }
 // ─────────────────────────────────────────────
 // UI helpers
@@ -1389,24 +1421,8 @@ function initBonusAudio() {
   if (bonusAudio) { bonusAudio.pause(); bonusAudio = null; }
   // Some files are named with a curly apostrophe (’), others with a straight one (')
   const name = bonusState.song.filename;
-  const toUrl = n => AUDIO_BASE_URL + '/' + encodeURIComponent(n) + '.mp3';
-  const url = toUrl(name.replace(/'/g, '\u2019'));
-  const fallback = toUrl(name.replace(/\u2019/g, "'"));
-  console.log('Loading bonus audio:', url);
-  const audio = new Audio(url);
-  audio.preload = 'auto';
-  let retried = false;
-  audio.onerror = () => {
-    if (!retried && fallback !== url) {
-      retried = true;
-      console.log('Retrying bonus audio:', fallback);
-      audio.src = fallback;
-      if (bonusClipPlaying) audio.play().catch(() => {});
-      return;
-    }
-    showToast('could not load: ' + bonusState.song.title);
-  };
-  bonusAudio = audio;
+  bonusAudio = loadClip([name.replace(/'/g, '\u2019'), name.replace(/\u2019/g, "'")],
+    bonusState.song.title, () => bonusClipPlaying);
 }
 function bonusClipIdx() { return Math.min(bonusState.guesses.length, DURATIONS.length - 1); }
 function bonusDuration() { return DURATIONS[bonusClipIdx()]; }
