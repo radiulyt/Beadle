@@ -1387,11 +1387,26 @@ function initBonusAudio() {
   if (!bonusState.song) { console.error('initBonusAudio: bonusState.song is null'); return; }
   if (!bonusState.song.filename) { console.error('initBonusAudio: missing filename for', bonusState.song.title); return; }
   if (bonusAudio) { bonusAudio.pause(); bonusAudio = null; }
-  const url = AUDIO_BASE_URL + '/' + encodeURIComponent(bonusState.song.filename.replace(/'/g, '\u2019')) + '.mp3';
+  // Some files are named with a curly apostrophe (’), others with a straight one (')
+  const name = bonusState.song.filename;
+  const toUrl = n => AUDIO_BASE_URL + '/' + encodeURIComponent(n) + '.mp3';
+  const url = toUrl(name.replace(/'/g, '\u2019'));
+  const fallback = toUrl(name.replace(/\u2019/g, "'"));
   console.log('Loading bonus audio:', url);
-  bonusAudio = new Audio(url);
-  bonusAudio.preload = 'auto';
-  bonusAudio.onerror = () => showToast('could not load: ' + bonusState.song.title);
+  const audio = new Audio(url);
+  audio.preload = 'auto';
+  let retried = false;
+  audio.onerror = () => {
+    if (!retried && fallback !== url) {
+      retried = true;
+      console.log('Retrying bonus audio:', fallback);
+      audio.src = fallback;
+      if (bonusClipPlaying) audio.play().catch(() => {});
+      return;
+    }
+    showToast('could not load: ' + bonusState.song.title);
+  };
+  bonusAudio = audio;
 }
 function bonusClipIdx() { return Math.min(bonusState.guesses.length, DURATIONS.length - 1); }
 function bonusDuration() { return DURATIONS[bonusClipIdx()]; }
